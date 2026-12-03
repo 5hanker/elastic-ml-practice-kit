@@ -132,11 +132,26 @@ def main() -> None:
 
     gz_size = gz.stat().st_size
     pq_size = parquet.stat().st_size
-    hybrid_size = sum(p.stat().st_size for p in dataset_root.rglob("*") if p.is_file())
-    # Storage excluding optional message store (MATCH path does not need it for STATS).
+
+    def is_exploded_workspace(path: Path) -> bool:
+        # segments/segment-000001/meta.json  -> workspace (skip)
+        # segments/segment-000001.ehyb       -> federation object (keep)
+        parts = path.relative_to(dataset_root).parts
+        return len(parts) >= 3 and parts[0] == "segments" and parts[1].startswith("segment-")
+
+    hybrid_files = [
+        p for p in dataset_root.rglob("*") if p.is_file() and is_exploded_workspace(p) is False
+    ]
+    hybrid_size = sum(p.stat().st_size for p in hybrid_files)
+    # Core size: exclude message payloads from exploded workspace if present; for .ehyb,
+    # approximate by summing meta/index/dims from workspace (authoritative component sizes).
     hybrid_core = 0
     for p in dataset_root.rglob("*"):
-        if p.is_file() and p.name != "messages.bin.zst":
+        if p.is_file() is False:
+            continue
+        if p.name in {"meta.json", "dims.jsonl.zst", "message.idx"} and is_exploded_workspace(p):
+            hybrid_core += p.stat().st_size
+        elif p.name in {"current.json", "latest.json"} or p.name.startswith("manifest-"):
             hybrid_core += p.stat().st_size
 
     summary = {

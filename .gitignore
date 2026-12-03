@@ -1,5 +1,6 @@
 prototype/data/
 prototype/out/
+prototype/java/**/target/
 __pycache__/
 *.pyc
 .venv/
