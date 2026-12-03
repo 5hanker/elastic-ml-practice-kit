@@ -213,13 +213,6 @@ def build_dataset(
     (manifests_dir / "current.json").write_text(
         json.dumps({"manifest": manifest_name}, indent=2) + "\n", encoding="utf-8"
     )
-    checkpoint = {
-        "last_manifest": manifest_name,
-        "source_objects": [str(input_gz)],
-        "rows_indexed": len(rows),
-        "segments": len(segment_metas),
-    }
-    (checkpoints_dir / "latest.json").write_text(json.dumps(checkpoint, indent=2) + "\n", encoding="utf-8")
     # Federation-friendly single-object packages (one StorageObject per segment).
     ehyb_paths = pack_all_segments(base)
     for path, meta in zip(ehyb_paths, segment_metas):
@@ -230,6 +223,32 @@ def build_dataset(
         entry["ehyb_path"] = meta["ehyb_path"]
         entry["ehyb_bytes"] = meta["ehyb_bytes"]
     (manifests_dir / manifest_name).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+    # Phase 4 checkpoint shape (content-addressed source objects).
+    from checkpoint import sha256_file, utc_now
+
+    src_name = input_gz.name
+    checkpoint = {
+        "schema_version": 1,
+        "last_manifest": manifest_name,
+        "indexed_objects": {
+            src_name: {
+                "path": str(input_gz.resolve()),
+                "sha256": sha256_file(input_gz),
+                "size": input_gz.stat().st_size,
+                "segment_ids": [m["segment_id"] for m in segment_metas],
+                "indexed_at": utc_now(),
+            }
+        },
+        "next_segment_seq": len(segment_metas) + 1,
+        "next_manifest_seq": 2,
+        "rows_indexed": len(rows),
+        "segments": len(segment_metas),
+        "updated_at": utc_now(),
+        # retained for older tooling
+        "source_objects": [str(input_gz)],
+    }
+    (checkpoints_dir / "latest.json").write_text(json.dumps(checkpoint, indent=2) + "\n", encoding="utf-8")
     return {"rows": len(rows), "segments": segment_metas, "manifest": manifest, "ehyb_files": len(ehyb_paths)}
 
 

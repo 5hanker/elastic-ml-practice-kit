@@ -70,8 +70,36 @@ Doc IDs are `0..row_count-1` within the segment.
 4. Filters/aggs: read only needed Arrow columns.
 5. Hits: materialize fields from columnar blocks for surviving doc IDs.
 
+## Checkpoint (`checkpoints/latest.json`)
+
+Phase 4 content-addressed watermark:
+
+```json
+{
+  "schema_version": 1,
+  "last_manifest": "manifest-000002.json",
+  "indexed_objects": {
+    "day1.json.gz": {
+      "path": ".../raw/day1.json.gz",
+      "sha256": "...",
+      "size": 12345,
+      "segment_ids": ["segment-000001"],
+      "indexed_at": "2026-12-03T00:00:00Z"
+    }
+  },
+  "next_segment_seq": 2,
+  "next_manifest_seq": 3,
+  "rows_indexed": 20000,
+  "segments": 1,
+  "updated_at": "2026-12-03T00:00:00Z"
+}
+```
+
+Advance only after `current.json` points at the new manifest.
+
 ## Non-goals (PoC)
 
 - Lucene codec files mounted as ES shards
 - N-gram indexes (storage-heavy)
 - Full `_source` duplication / separate docs blob that copies columnar fields
+- Segment GC after source object rewrite

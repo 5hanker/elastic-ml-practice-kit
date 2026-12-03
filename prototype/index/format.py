@@ -5,4 +5,4 @@ from __future__ import annotations
 MAGIC = b"EIDX001\n"
 INDEX_FIELDS = ("@timestamp", "service.name", "log_group", "level", "message")
 TEXT_FIELDS = ("message",)
-SEGMENT_FILES = ("meta.json", "columns.arrow.zst", "message.idx", "messages.bin.zst")
+SEGMENT_FILES = ("meta.json", "dims.jsonl.zst", "message.idx", "messages.bin.zst")

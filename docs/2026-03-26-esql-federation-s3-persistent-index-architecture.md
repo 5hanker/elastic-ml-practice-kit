@@ -1,8 +1,8 @@
 # ES|QL Data Federation: Persistent S3 Search Index — Phase 1 Architecture
 
-**Status:** Approach A approved via product goals (speed + no storage regression). Phase 2 PoC measured — see `2026-03-26-architecture-decision.md`.  
+**Status:** Approach A approved. Phases 2–3 PoC complete; Phase 4 incremental workflow wired (local control plane).  
 **Investigated tree:** `elastic/elasticsearch` @ `6bc697622fffb56d1a3e94665f68032c7547be31` (`main`)  
-**Audience:** Design review before Phase 2 prototype / Phase 3 reader integration
+**Audience:** Design + implementation reference
 
 ---
 
@@ -274,13 +274,13 @@ Reuse unchanged: S3 provider, Dataset CRUD, `ExternalSourceResolver` file path, 
 
 ## 9. Phase plan (unchanged intent, ordered)
 
-| Phase | Deliverable | Depends on review? |
-|-------|-------------|--------------------|
-| **1** | This architecture map + PoC proposal | ← you are here |
-| **2** | Index writer + sample segments + format doc + benches | Yes |
-| **3** | Federation reader plugin + ES\|QL demos | Yes |
-| **4** | Workflow + incremental checkpoint pipeline | After 2–3 |
-| **5** | Full GZIP vs Parquet vs hybrid benchmarks | After 3 |
+| Phase | Deliverable | Status |
+|-------|-------------|--------|
+| **1** | Architecture map + PoC proposal | Done |
+| **2** | Index writer + sample segments + format doc + benches | Done |
+| **3** | FormatReader core + `.ehyb` + plugin scaffold | Done |
+| **4** | Workflow + incremental checkpoint pipeline | Done (local PoC) |
+| **5** | Broader benches / JVM Page emission upstream | Next |
 
 ---
 

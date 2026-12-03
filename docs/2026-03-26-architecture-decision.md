@@ -11,11 +11,13 @@
 
 ## PoC measured result (300k synthetic CloudWatch-like rows)
 
+Federation storage counts **`.ehyb` + manifests/checkpoints** only (not exploded indexer workspace).
+
 | Store | Bytes vs GZIP |
 |-------|----------------|
 | GZIP NDJSON | 1.00× (12.3 MB) |
-| Hybrid core (dims + inverted index) | **0.85×** |
-| Hybrid + message store | **0.99×** |
+| Hybrid core (dims + inverted index) | **0.81×** |
+| Hybrid + message store | **0.95×** |
 | Parquet ZSTD | 0.26× (analytics-only baseline) |
 
 | Engine | 1-day window text+STATS | Seconds | Bytes read |

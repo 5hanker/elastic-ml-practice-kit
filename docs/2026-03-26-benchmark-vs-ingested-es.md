@@ -12,8 +12,8 @@
 |----------------|------:|--------:|
 | GZIP NDJSON (raw / federation source) | 12.3 MB | 1.00× |
 | Parquet ZSTD | 3.2 MB | 0.26× |
-| Hybrid S3 index + messages | 12.2 MB | 0.99× |
-| Hybrid core (no message store) | 10.5 MB | 0.85× |
+| Hybrid S3 index + messages (`.ehyb` only) | 11.7 MB | 0.95× |
+| Hybrid core (no message store) | 10.0 MB | 0.81× |
 | **Ingested Elasticsearch index** | **65.0 MB** | **5.29×** |
 
 Ingested ES includes Lucene inverted index + doc values + `_source` on local disk. That is the storage cost of “put it all in Elastic.”
