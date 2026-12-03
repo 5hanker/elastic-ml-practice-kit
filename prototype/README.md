@@ -17,20 +17,19 @@ cat prototype/out/bench-results.json
 
 ## Latest local results (300k rows)
 
-Storage vs GZIP:
+Includes ingested Elasticsearch 9.2.1 baseline — see `docs/2026-03-26-benchmark-vs-ingested-es.md`.
 
-- hybrid core (columns + inverted index): **0.85×**
-- hybrid + messages: **0.99×**
-- parquet zstd: 0.26×
+| Engine | Storage vs GZIP | Query (s) | Notes |
+|--------|----------------:|----------:|-------|
+| gzip federation scan | 1.00× | 0.85 | today’s raw S3 path |
+| parquet federation | 0.26× | 0.21 | analytics, no inverted text |
+| hybrid S3 index MATCH | 0.99× | 0.17 | ChaosSearch-like PoC |
+| **ES ingested MATCH_PHRASE** | **5.29×** | **0.011** | hot Lucene in cluster |
 
-1-day window query for `database timeout` + counts by `service.name`:
-
-| Engine | Seconds | Bytes read |
-|--------|---------|------------|
-| gzip_ndjson | 0.91 | 12.3 MB |
-| parquet_zstd | 0.26 | 3.2 MB |
-| **hybrid_match** | **0.17** | **1.75 MB** |
-| hybrid_like | 0.20 | 2.0 MB |
+```bash
+# Full comparison (needs local ES on :9200)
+python3 prototype/bench/compare_all.py
+```
 
 ## Layout
 
