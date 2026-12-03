@@ -1,6 +1,6 @@
 # ES|QL Data Federation: Persistent S3 Search Index — Phase 1 Architecture
 
-**Status:** Draft for architecture review (no invasive Elasticsearch changes yet)  
+**Status:** Approach A approved via product goals (speed + no storage regression). Phase 2 PoC measured — see `2026-03-26-architecture-decision.md`.  
 **Investigated tree:** `elastic/elasticsearch` @ `6bc697622fffb56d1a3e94665f68032c7547be31` (`main`)  
 **Audience:** Design review before Phase 2 prototype / Phase 3 reader integration
 

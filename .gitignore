@@ -1,0 +1,5 @@
+prototype/data/
+prototype/out/
+__pycache__/
+*.pyc
+.venv/
