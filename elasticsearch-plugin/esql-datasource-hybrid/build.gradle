@@ -1,0 +1,36 @@
+/*
+ * Copyright Elasticsearch B.V. and/or licensed to Elasticsearch B.V. under one
+ * or more contributor license agreements. Licensed under the Elastic License
+ * 2.0; you may not use this file except in compliance with the Elastic License
+ * 2.0.
+ */
+
+apply plugin: 'elasticsearch.internal-es-plugin'
+apply plugin: 'elasticsearch.publish'
+apply plugin: 'elasticsearch.esql-release'
+
+esplugin {
+  name = 'esql-datasource-hybrid'
+  description = 'Hybrid S3 search-index (.ehyb) format support for ESQL Data Federation'
+  classname = 'org.elasticsearch.xpack.esql.datasource.hybrid.HybridDataSourcePlugin'
+  extendedPlugins = ['x-pack-esql']
+}
+
+base {
+  archivesName = 'esql-datasource-hybrid'
+}
+
+dependencies {
+  compileOnly project(path: xpackModule('esql'))
+  compileOnly project(path: xpackModule('esql-core'))
+  compileOnly project(path: xpackModule('core'))
+  compileOnly project(':server')
+  compileOnly project(xpackModule('esql:compute'))
+
+  implementation 'org.roaringbitmap:RoaringBitmap:1.3.0'
+  implementation 'com.github.luben:zstd-jni:1.5.6-9'
+  // Arrow version must follow the repo's existing Arrow alignment when upstreamed.
+
+  testImplementation project(':test:framework')
+  testImplementation project(path: xpackModule('esql'))
+}

@@ -21,6 +21,7 @@ import zstandard as zstd
 from pyroaring import BitMap
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ehyb import pack_all_segments
 from format import INDEX_FIELDS, MAGIC, TEXT_FIELDS
 
 TOKEN_RE = re.compile(r"[a-z0-9_./-]+", re.IGNORECASE)
@@ -55,22 +56,36 @@ def _nested_get(obj: dict[str, Any], dotted: str) -> Any:
 
 def write_columns_arrow_zst(path: Path, rows: list[dict[str, Any]]) -> int:
     """Dimension columns only — message lives in the inverted index + message store."""
+    # Plain utf8 columns (no Arrow dictionary) so the Java FormatReader PoC stays simple.
     table = pa.table(
         {
             "@timestamp": pa.array([r["@timestamp"] for r in rows], type=pa.string()),
-            "service.name": pa.array(
-                [r["service.name"] for r in rows], type=pa.dictionary(pa.int32(), pa.string())
-            ),
-            "log_group": pa.array(
-                [r["log_group"] for r in rows], type=pa.dictionary(pa.int32(), pa.string())
-            ),
-            "level": pa.array([r["level"] for r in rows], type=pa.dictionary(pa.int32(), pa.string())),
+            "service.name": pa.array([r["service.name"] for r in rows], type=pa.string()),
+            "log_group": pa.array([r["log_group"] for r in rows], type=pa.string()),
+            "level": pa.array([r["level"] for r in rows], type=pa.string()),
         }
     )
     sink = io.BytesIO()
     with ipc.new_stream(sink, table.schema) as writer:
         writer.write_table(table)
     compressed = zstd.ZstdCompressor(level=6).compress(sink.getvalue())
+    path.write_bytes(compressed)
+    return len(compressed)
+
+
+def write_dims_jsonl_zst(path: Path, rows: list[dict[str, Any]]) -> int:
+    """Java-friendly dimension store (avoids Arrow JVM module opens in the PoC)."""
+    buf = io.BytesIO()
+    for row in rows:
+        payload = {
+            "@timestamp": row["@timestamp"],
+            "service.name": row["service.name"],
+            "log_group": row["log_group"],
+            "level": row["level"],
+        }
+        buf.write(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+        buf.write(b"\n")
+    compressed = zstd.ZstdCompressor(level=6).compress(buf.getvalue())
     path.write_bytes(compressed)
     return len(compressed)
 
@@ -121,7 +136,8 @@ def write_segment(
     source_objects: list[str],
 ) -> dict[str, Any]:
     segment_dir.mkdir(parents=True, exist_ok=True)
-    col_bytes = write_columns_arrow_zst(segment_dir / "columns.arrow.zst", rows)
+    # Single dimension store (dims.jsonl.zst) — avoids Arrow+JSON duplication.
+    dims_bytes = write_dims_jsonl_zst(segment_dir / "dims.jsonl.zst", rows)
     idx_bytes = write_message_index(segment_dir / "message.idx", rows)
     msg_bytes, _offsets = write_message_store(segment_dir / "messages.bin.zst", rows)
     timestamps = [r["@timestamp"] for r in rows]
@@ -133,12 +149,16 @@ def write_segment(
         "fields": list(INDEX_FIELDS),
         "text_fields": list(TEXT_FIELDS),
         "source_objects": source_objects,
-        "bytes": {"columns": col_bytes, "index": idx_bytes, "messages": msg_bytes},
+        "bytes": {
+            "dims": dims_bytes,
+            "index": idx_bytes,
+            "messages": msg_bytes,
+        },
     }
     meta_path = segment_dir / "meta.json"
     meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     meta["bytes"]["meta"] = meta_path.stat().st_size
-    meta["bytes"]["total"] = sum(meta["bytes"][k] for k in ("columns", "index", "messages", "meta"))
+    meta["bytes"]["total"] = sum(meta["bytes"][k] for k in ("dims", "index", "messages", "meta"))
     meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     return meta
 
@@ -200,7 +220,17 @@ def build_dataset(
         "segments": len(segment_metas),
     }
     (checkpoints_dir / "latest.json").write_text(json.dumps(checkpoint, indent=2) + "\n", encoding="utf-8")
-    return {"rows": len(rows), "segments": segment_metas, "manifest": manifest}
+    # Federation-friendly single-object packages (one StorageObject per segment).
+    ehyb_paths = pack_all_segments(base)
+    for path, meta in zip(ehyb_paths, segment_metas):
+        meta["ehyb_path"] = str(path.relative_to(base))
+        meta["ehyb_bytes"] = path.stat().st_size
+    # Refresh manifest with .ehyb paths for FormatReader discovery.
+    for entry, meta in zip(manifest["segments"], segment_metas):
+        entry["ehyb_path"] = meta["ehyb_path"]
+        entry["ehyb_bytes"] = meta["ehyb_bytes"]
+    (manifests_dir / manifest_name).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return {"rows": len(rows), "segments": segment_metas, "manifest": manifest, "ehyb_files": len(ehyb_paths)}
 
 
 def also_write_parquet(rows: list[dict[str, Any]], path: Path) -> int:

@@ -1,0 +1,3 @@
+org/elasticsearch/xpack/esql/datasource/hybrid/HybridEsqlDemo.class
+org/elasticsearch/xpack/esql/datasource/hybrid/HybridSegmentReader.class
+org/elasticsearch/xpack/esql/datasource/hybrid/HybridSegmentReader$Columns.class

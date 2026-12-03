@@ -1,0 +1,65 @@
+# Elastic Workflows (Kibana) — nightly hybrid S3 index orchestration
+# Docs: https://www.elastic.co/docs/explore-analyze/workflows
+#
+# This workflow orchestrates; it does not crunch data. Point the HTTP steps at
+# your indexer service (ECS/Batch/Glue job starter).
+
+name: Nightly CloudWatch hybrid S3 index
+description: Incrementally index new CloudWatch GZIP objects into elastic-index/ segments
+
+triggers:
+  - type: scheduled
+    # Nightly 02:15 UTC — adjust as needed
+    with:
+      rrule: FREQ=DAILY;BYHOUR=2;BYMINUTE=15
+
+consts:
+  indexer_url: "{{vars.indexer_base_url}}"   # e.g. https://indexer.internal/runs
+  dataset: cloudwatch
+  raw_prefix: s3://cloudwatch-archive/raw/
+  index_prefix: s3://cloudwatch-archive/elastic-index/
+
+steps:
+  - name: read_checkpoint
+    type: http
+    with:
+      method: GET
+      url: "{{consts.indexer_url}}/checkpoint?dataset={{consts.dataset}}"
+
+  - name: start_indexing_run
+    type: http
+    with:
+      method: POST
+      url: "{{consts.indexer_url}}/runs"
+      body: |
+        {
+          "dataset": "{{consts.dataset}}",
+          "raw_prefix": "{{consts.raw_prefix}}",
+          "index_prefix": "{{consts.index_prefix}}",
+          "checkpoint": "{{steps.read_checkpoint.output.body}}",
+          "mode": "incremental"
+        }
+
+  - name: wait_for_completion
+    type: http
+    with:
+      method: GET
+      url: "{{consts.indexer_url}}/runs/{{steps.start_indexing_run.output.body.run_id}}"
+    # In production, use a loop/wait step or queue callback until status=succeeded
+
+  - name: validate_and_publish_manifest
+    type: http
+    with:
+      method: POST
+      url: "{{consts.indexer_url}}/runs/{{steps.start_indexing_run.output.body.run_id}}/publish"
+      body: |
+        {
+          "require_validation": true,
+          "advance_checkpoint": true
+        }
+
+  - name: notify_failure
+    type: slack
+    # only when previous steps fail — configure connector in Kibana
+    with:
+      message: "Hybrid S3 indexing failed for {{consts.dataset}}"

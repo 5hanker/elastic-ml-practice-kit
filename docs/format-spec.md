@@ -6,18 +6,34 @@
 
 ```
 elastic-index/dataset=<name>/
-  segments/segment-<id>/
-    meta.json          # schema, time range, row count, source object ids
-    columns.arrow.zst  # dimensions only (@timestamp, service.name, log_group, level)
-    message.idx        # inverted index (roaring postings)
-    messages.bin.zst   # optional message store for retrieval / LIKE verify
-                       # MATCH+STATS can skip this file entirely
+  segments/segment-<id>/           # exploded form (indexer workspace)
+    meta.json
+    dims.jsonl.zst                 # dimensions (@timestamp, service.name, ...)
+    message.idx                    # roaring postings
+    messages.bin.zst               # optional message store
+  segments/segment-<id>.ehyb       # Federation FormatReader object (ZIP)
   manifests/
-    manifest-<n>.json  # immutable list of segments
-    current.json       # pointer { "manifest": "manifest-<n>.json" }
+    manifest-<n>.json
+    current.json
   checkpoints/
-    latest.json        # indexer watermark
+    latest.json
 ```
+
+### `.ehyb` package (Phase 3)
+
+A ZIP (stored/no recompress) containing the segment members plus `format.json`:
+
+```json
+{"format":"elastic_hybrid","version":1,"segment_id":"segment-000001"}
+```
+
+Dataset resource for Data Federation:
+
+```
+s3://bucket/elastic-index/dataset=cloudwatch/segments/**/*.ehyb
+```
+
+Format name: `elastic_hybrid`. Partition pruning can still use Hive paths or segment `meta.json` time bounds after footer/meta read.
 
 ## `meta.json`
 

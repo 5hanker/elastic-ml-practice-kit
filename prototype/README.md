@@ -13,6 +13,10 @@ ChaosSearch-like **index once / query many** prototype for CloudWatch-style GZIP
 pip install -r prototype/requirements.txt
 python3 prototype/bench/run_bench.py
 cat prototype/out/bench-results.json
+
+# Phase 3 Java FormatReader core + ES|QL-shaped demo
+cd prototype/java/hybrid-reader
+mvn -q test exec:java -Dexec.args="../../out/elastic-index/dataset=cloudwatch"
 ```
 
 ## Latest local results (300k rows)

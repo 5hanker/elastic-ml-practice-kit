@@ -12,7 +12,6 @@ import time
 from collections import Counter
 from pathlib import Path
 
-import pyarrow.ipc as ipc
 import zstandard as zstd
 from pyroaring import BitMap
 
@@ -60,12 +59,27 @@ def intersect_terms(postings: dict[str, BitMap], terms: list[str]) -> BitMap:
 
 
 def load_columns(path: Path) -> tuple[dict[str, list], int]:
+    """Load dims.jsonl.zst into column lists."""
     compressed = path.read_bytes()
-    raw = zstd.ZstdDecompressor().decompress(compressed)
-    with ipc.open_stream(raw) as reader:
-        table = reader.read_all()
-    cols = {name: table.column(name).to_pylist() for name in table.column_names}
-    return cols, len(compressed)
+    raw = zstd.ZstdDecompressor().decompress(compressed).decode("utf-8")
+    timestamps: list[str] = []
+    services: list[str] = []
+    log_groups: list[str] = []
+    levels: list[str] = []
+    for line in raw.splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        timestamps.append(row["@timestamp"])
+        services.append(row["service.name"])
+        log_groups.append(row.get("log_group"))
+        levels.append(row.get("level"))
+    return {
+        "@timestamp": timestamps,
+        "service.name": services,
+        "log_group": log_groups,
+        "level": levels,
+    }, len(compressed)
 
 
 def load_messages(path: Path) -> tuple[list[str], int]:
@@ -126,7 +140,7 @@ def run(
             continue
         candidates_total += len(candidates)
 
-        cols, col_bytes = load_columns(seg_dir / "columns.arrow.zst")
+        cols, col_bytes = load_columns(seg_dir / "dims.jsonl.zst")
         bytes_read += col_bytes
 
         messages = None
